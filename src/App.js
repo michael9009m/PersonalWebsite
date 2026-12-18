@@ -9,12 +9,14 @@ import Projects from './components/Projects';
 import Skills from './components/Skills';
 import Contact from './components/Contact';
 import CommandPalette from './components/CommandPalette';
+import Intro from './components/Intro';
 
 function useGlobalShortcuts() {
-  const { setPaletteOpen } = useUI();
+  const { setPaletteOpen, introOpen } = useUI();
   const { cycleTheme } = useTheme();
 
   useEffect(() => {
+    if (introOpen) return undefined;
     const onKey = (e) => {
       const typing = /input|textarea|select/i.test(e.target.tagName) || e.target.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -26,7 +28,7 @@ function useGlobalShortcuts() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setPaletteOpen, cycleTheme]);
+  }, [setPaletteOpen, cycleTheme, introOpen]);
 }
 
 /* Soft glow that follows the cursor across the whole page (mouse only) */
@@ -73,6 +75,7 @@ function Toast() {
 }
 
 function Site() {
+  const { introOpen, revealSite, finishIntro } = useUI();
   useGlobalShortcuts();
   useCursorGlow();
 
@@ -97,6 +100,9 @@ function Site() {
       </main>
       <CommandPalette />
       <Toast />
+      <AnimatePresence>
+        {introOpen && <Intro key="intro" onReveal={revealSite} onDone={finishIntro} />}
+      </AnimatePresence>
     </div>
   );
 }

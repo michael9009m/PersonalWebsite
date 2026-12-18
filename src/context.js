@@ -89,9 +89,37 @@ export const useTheme = () => useContext(ThemeContext);
    ------------------------------------------------------------------ */
 const UIContext = createContext(null);
 
+// The intro plays once per browser session, and never for people who
+// have asked their system to reduce motion.
+function shouldShowIntro() {
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return !sessionStorage.getItem('introSeen');
+  } catch {
+    return false;
+  }
+}
+
 export function UIProvider({ children }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const [introOpen, setIntroOpen] = useState(shouldShowIntro);
+  // The hero waits for the intro to start revealing before it animates in
+  const [heroReady, setHeroReady] = useState(() => !introOpen);
+
+  const revealSite = useCallback(() => setHeroReady(true), []);
+  const finishIntro = useCallback(() => {
+    setIntroOpen(false);
+    try {
+      sessionStorage.setItem('introSeen', '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const replayIntro = useCallback(() => {
+    window.scrollTo({ top: 0 });
+    setIntroOpen(true);
+  }, []);
 
   const notify = useCallback((message) => {
     const id = Date.now();
@@ -100,8 +128,8 @@ export function UIProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ paletteOpen, setPaletteOpen, toast, notify }),
-    [paletteOpen, toast, notify]
+    () => ({ paletteOpen, setPaletteOpen, toast, notify, introOpen, heroReady, revealSite, finishIntro, replayIntro }),
+    [paletteOpen, toast, notify, introOpen, heroReady, revealSite, finishIntro, replayIntro]
   );
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
 }

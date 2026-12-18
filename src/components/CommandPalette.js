@@ -4,12 +4,12 @@ import { data } from '../data/content';
 import { useTheme, useUI } from '../context';
 import { themes } from '../themes';
 import { copyText, scrollToId, sections } from '../utils';
-import { ArrowUpRight, CopyIcon, GitHubIcon, HashIcon, LinkedInIcon, MailIcon, SearchIcon } from './Icons';
+import { ArrowUpRight, CopyIcon, GitHubIcon, HashIcon, LinkedInIcon, MailIcon, PlayIcon, SearchIcon } from './Icons';
 import { ease } from './Motion';
 import { Swatch } from './ThemePicker';
 
 export default function CommandPalette() {
-  const { paletteOpen: open, setPaletteOpen, notify } = useUI();
+  const { paletteOpen: open, setPaletteOpen, notify, replayIntro } = useUI();
   const { theme, setTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
@@ -55,6 +55,14 @@ export default function CommandPalette() {
         },
       },
       {
+        id: 'replay-intro',
+        group: 'Fun',
+        label: 'Replay the intro',
+        keywords: 'intro animation sound',
+        icon: <PlayIcon />,
+        run: replayIntro,
+      },
+      {
         id: 'github',
         group: 'Links',
         label: 'Open GitHub',
@@ -71,7 +79,7 @@ export default function CommandPalette() {
         run: () => window.open(data.linkedin, '_blank', 'noopener'),
       },
     ],
-    [theme, setTheme, notify]
+    [theme, setTheme, notify, replayIntro]
   );
 
   const filtered = useMemo(() => {

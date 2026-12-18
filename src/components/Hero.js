@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { data } from '../data/content';
+import { useUI } from '../context';
 import { scrollToId } from '../utils';
 import HeroField from './HeroField';
 import { ease, Magnetic } from './Motion';
 import { ArrowRight, GitHubIcon, LinkedInIcon, MailIcon } from './Icons';
 
-function SplitName({ text, delay = 0, className = '' }) {
+function SplitName({ text, delay = 0, className = '', play }) {
   return (
     <span className={`block overflow-hidden pb-[0.08em] ${className}`} aria-hidden="true">
       {text.split('').map((ch, i) => (
@@ -14,7 +15,7 @@ function SplitName({ text, delay = 0, className = '' }) {
           key={i}
           className="inline-block"
           initial={{ y: '110%', rotate: 6 }}
-          animate={{ y: '0%', rotate: 0 }}
+          animate={play ? { y: '0%', rotate: 0 } : undefined}
           transition={{ duration: 0.9, ease, delay: delay + i * 0.035 }}
         >
           {ch}
@@ -56,14 +57,15 @@ function RoleRotator({ roles }) {
   );
 }
 
-const fadeUp = (delay) => ({
+const fadeUp = (delay, play) => ({
   initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
+  animate: play ? { opacity: 1, y: 0 } : undefined,
   transition: { duration: 0.8, ease, delay },
 });
 
 export default function Hero() {
   const reduce = useReducedMotion();
+  const { heroReady: play } = useUI();
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 700], [0, -140]);
   const opacity = useTransform(scrollY, [0, 520], [1, 0]);
@@ -79,7 +81,7 @@ export default function Hero() {
         style={reduce ? undefined : { y, opacity, scale }}
         className="relative mx-auto w-full max-w-page px-6 pb-16 pt-32 md:px-10"
       >
-        <motion.div {...fadeUp(0.1)} className="mb-8">
+        <motion.div {...fadeUp(0.1, play)} className="mb-8">
           <span className="hairline inline-flex items-center gap-2.5 rounded-full border bg-surface/60 px-3.5 py-1.5 font-mono text-xs text-muted backdrop-blur">
             <span className="relative flex h-2 w-2">
               <span className="pulse-ring absolute inline-flex h-full w-full rounded-full bg-accent" />
@@ -91,19 +93,19 @@ export default function Hero() {
 
         <h1 className="text-[clamp(3.4rem,11.5vw,9.5rem)] font-semibold leading-[0.9] tracking-[-0.045em]">
           <span className="sr-only">{data.name}</span>
-          <SplitName text={first} delay={0.2} />
-          <SplitName text={rest.join(' ')} delay={0.45} className="text-gradient" />
+          <SplitName text={first} delay={0.2} play={play} />
+          <SplitName text={rest.join(' ')} delay={0.45} className="text-gradient" play={play} />
         </h1>
 
-        <motion.p {...fadeUp(0.9)} className="mt-8 text-2xl leading-[1.3] tracking-tight text-ink md:text-3xl">
+        <motion.p {...fadeUp(0.9, play)} className="mt-8 text-2xl leading-[1.3] tracking-tight text-ink md:text-3xl">
           I build <RoleRotator roles={data.roles} />
         </motion.p>
 
-        <motion.p {...fadeUp(1.05)} className="mt-5 max-w-xl text-base leading-relaxed text-muted md:text-lg">
+        <motion.p {...fadeUp(1.05, play)} className="mt-5 max-w-xl text-base leading-relaxed text-muted md:text-lg">
           {data.tagline}
         </motion.p>
 
-        <motion.div {...fadeUp(1.2)} className="mt-10 flex flex-wrap items-center gap-4">
+        <motion.div {...fadeUp(1.2, play)} className="mt-10 flex flex-wrap items-center gap-4">
           <Magnetic>
             <button
               type="button"
@@ -148,7 +150,7 @@ export default function Hero() {
         type="button"
         onClick={() => scrollToId('about')}
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
+        animate={play ? { opacity: 1 } : undefined}
         transition={{ delay: 1.8, duration: 1 }}
         className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.3em] text-muted md:flex"
         aria-label="Scroll to about section"

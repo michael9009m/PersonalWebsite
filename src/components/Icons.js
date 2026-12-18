@@ -88,6 +88,19 @@ export const HashIcon = (p) => (
   </svg>
 );
 
+export const SoundIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 10v4h4l5 4V6L8 10H4Z" />
+    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+);
+
+export const PlayIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M7 5v14l12-7L7 5Z" />
+  </svg>
+);
+
 export const SparkIcon = (p) => (
   <svg {...base} {...p}>
     <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
