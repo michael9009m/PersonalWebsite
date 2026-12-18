@@ -62,7 +62,6 @@ export default function About() {
               label="Education"
               title={education.degree}
               detail={education.school}
-              extra={education.note}
               dot="bg-accent2"
             />
           </Reveal>
