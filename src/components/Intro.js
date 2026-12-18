@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { data } from '../data/content';
 import { playIntroSound } from '../introSound';
 import { ArrowRight, SoundIcon } from './Icons';
@@ -12,10 +12,20 @@ import { ease } from './Motion';
   a shockwave and a burst of particles blow a hole open onto the site.
   Sound and animation run on one shared timeline (seconds after the click).
 */
-const IMPLODE = 0.95; // landing page has collapsed into the point
-const RISE_END = 1.38; // rumble cuts out: a split second of silence
-const BOOM = 1.45; // detonation
-const DONE = 2.9; // intro removed
+const IMPLODE = 1.15; // landing page has collapsed into the point
+const SHAKE = 0.62; // the point trembles, harder and harder
+const BOOM = IMPLODE + SHAKE; // detonation
+const RISE_END = BOOM - 0.07; // riser cuts out: a split second of silence
+const DONE = BOOM + 1.45; // intro removed
+
+// Jitter path for the shake: alternating offsets that grow in size
+const SHAKE_STEPS = 18;
+const SHAKE_X = Array.from({ length: SHAKE_STEPS + 1 }, (_, i) =>
+  i === 0 ? 0 : (i % 2 ? 1 : -1) * (0.6 + (i / SHAKE_STEPS) * 5) * (0.7 + 0.3 * Math.abs(Math.sin(i * 3.1)))
+);
+const SHAKE_Y = Array.from({ length: SHAKE_STEPS + 1 }, (_, i) =>
+  i === 0 ? 0 : (i % 3 === 0 ? 1 : -1) * (0.5 + (i / SHAKE_STEPS) * 4.2) * (0.6 + 0.4 * Math.abs(Math.cos(i * 1.7)))
+);
 
 const PARTICLES = Array.from({ length: 34 }, (_, i) => {
   const angle = (i / 34) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.25;
@@ -147,6 +157,8 @@ export default function Intro({ onReveal, onDone }) {
       exit={{ opacity: 0, transition: { duration: 0.2 } }}
       role="dialog"
       aria-label="Intro"
+      animate={started && !boomed ? { x: SHAKE_X.map((v) => v * 0.35), y: SHAKE_Y.map((v) => v * 0.35) } : { x: 0, y: 0 }}
+      transition={started && !boomed ? { delay: IMPLODE, duration: SHAKE, ease: 'linear' } : { duration: 0.1 }}
     >
       {/* The void behind the landing page. At the detonation a hole tears
           open from the center and races outward to reveal the site. */}
@@ -163,15 +175,18 @@ export default function Intro({ onReveal, onDone }) {
         style={{ transformOrigin: '50% 50%' }}
         animate={
           started
-            ? {
-                scaleX: [1, 0.62, 0],
-                scaleY: [1, 0.34, 0],
-                borderRadius: ['0%', '30%', '50%'],
-                filter: ['brightness(1) blur(0px)', 'brightness(1.6) blur(2px)', 'brightness(4) blur(10px)'],
-              }
+            ? { scaleX: 0, scaleY: 0, borderRadius: '50%', filter: 'brightness(3.5)', opacity: 0 }
             : {}
         }
-        transition={{ duration: IMPLODE, times: [0, 0.55, 1], ease: [0.7, 0, 0.84, 0] }}
+        // One continuous, accelerating motion per property. Height collapses a
+        // little ahead of width, which is what makes it read as a pinch.
+        transition={{
+          scaleX: { duration: IMPLODE, ease: [0.55, 0, 0.75, 0.1] },
+          scaleY: { duration: IMPLODE * 0.9, ease: [0.5, 0, 0.7, 0.15] },
+          borderRadius: { duration: IMPLODE * 0.75, ease: [0.4, 0, 0.6, 1] },
+          filter: { duration: IMPLODE, ease: [0.7, 0, 0.9, 0.4] },
+          opacity: { duration: 0.18, delay: IMPLODE - 0.18, ease: 'linear' },
+        }}
       >
         <div className="grid-lines pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
         <div className="ambient !absolute" aria-hidden="true" />
@@ -182,34 +197,39 @@ export default function Intro({ onReveal, onDone }) {
 
       {/* The point of light: appears as the page collapses, trembles, then blows */}
       <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden="true">
-        <AnimatePresence>
-          {started && (
+        {started && (
+          // Nested layers so each motion stays smooth on its own:
+          // appear, then swell, then tremble, then the core blows outward
+          <motion.div
+            key="core"
+            className="col-start-1 row-start-1"
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: IMPLODE * 0.72, duration: IMPLODE * 0.36, ease: [0.22, 1, 0.36, 1] }}
+          >
             <motion.div
-              key="core"
-              className="col-start-1 row-start-1 h-3 w-3 rounded-full bg-white"
-              style={{
-                boxShadow:
-                  '0 0 12px 4px rgb(255 255 255 / 0.9), 0 0 40px 14px rgb(var(--accent) / 0.85), 0 0 120px 40px rgb(var(--accent-2) / 0.45)',
-              }}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={
-                boomed
-                  ? { scale: 70, opacity: 0 }
-                  : {
-                      scale: [0, 0, 1, 1.35, 1.1, 1.6],
-                      opacity: [0, 0, 1, 1, 1, 1],
-                      x: [0, 0, 0, -1.5, 1.5, -1],
-                      y: [0, 0, 0, 1, -1.5, 1],
-                    }
-              }
-              transition={
-                boomed
-                  ? { duration: 0.6, ease: [0.16, 1, 0.3, 1] }
-                  : { duration: BOOM, times: [0, 0.55, 0.68, 0.8, 0.9, 1], ease: 'easeInOut' }
-              }
-            />
-          )}
-        </AnimatePresence>
+              initial={{ scale: 1 }}
+              animate={{ scale: 1.9 }}
+              transition={{ delay: IMPLODE, duration: SHAKE, ease: [0.5, 0, 0.9, 0.5] }}
+            >
+              <motion.div
+                initial={{ x: 0, y: 0 }}
+                animate={{ x: SHAKE_X, y: SHAKE_Y }}
+                transition={{ delay: IMPLODE, duration: SHAKE, ease: 'linear' }}
+              >
+                <motion.div
+                  className="h-3 w-3 rounded-full bg-white"
+                  style={{
+                    boxShadow:
+                      '0 0 12px 4px rgb(255 255 255 / 0.9), 0 0 40px 14px rgb(var(--accent) / 0.85), 0 0 120px 40px rgb(var(--accent-2) / 0.45)',
+                  }}
+                  animate={boomed ? { scale: 70, opacity: 0 } : { scale: 1, opacity: 1 }}
+                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                />
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        )}
 
         {boomed && (
           <>
