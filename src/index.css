@@ -2,72 +2,259 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap');
-
-:root {
-  --bg: #0a0a0a;
-  --surface: #111111;
-  --border: #222222;
-  --accent: #00ff87;
-  --accent-dim: #00ff8733;
-  --text: #f0f0f0;
-  --text-muted: #666666;
+/* ------------------------------------------------------------------
+   Themes. Colors are stored as "R G B" so Tailwind can add alpha:
+   bg-accent/20  ->  rgb(var(--accent) / 0.2)
+   ------------------------------------------------------------------ */
+:root,
+[data-theme='midnight'] {
+  color-scheme: dark;
+  --bg: 6 8 9;
+  --surface: 13 16 17;
+  --elevated: 20 24 25;
+  --line: 255 255 255;
+  --line-alpha: 0.08;
+  --text: 236 241 238;
+  --muted: 136 147 142;
+  --accent: 61 255 154;
+  --accent-2: 34 211 238;
+  --on-accent: 4 20 12;
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+[data-theme='aurora'] {
+  color-scheme: dark;
+  --bg: 5 8 20;
+  --surface: 11 16 33;
+  --elevated: 17 24 46;
+  --line: 160 180 255;
+  --line-alpha: 0.1;
+  --text: 232 237 250;
+  --muted: 134 146 178;
+  --accent: 96 165 250;
+  --accent-2: 167 139 250;
+  --on-accent: 5 12 30;
 }
 
+[data-theme='ember'] {
+  color-scheme: dark;
+  --bg: 13 9 7;
+  --surface: 23 16 12;
+  --elevated: 33 23 18;
+  --line: 255 200 170;
+  --line-alpha: 0.09;
+  --text: 247 238 230;
+  --muted: 170 150 136;
+  --accent: 255 122 69;
+  --accent-2: 255 200 87;
+  --on-accent: 30 10 2;
+}
+
+[data-theme='synth'] {
+  color-scheme: dark;
+  --bg: 10 6 20;
+  --surface: 18 11 33;
+  --elevated: 27 17 48;
+  --line: 220 180 255;
+  --line-alpha: 0.1;
+  --text: 244 237 255;
+  --muted: 162 148 192;
+  --accent: 232 121 249;
+  --accent-2: 45 212 191;
+  --on-accent: 30 4 34;
+}
+
+[data-theme='paper'] {
+  color-scheme: light;
+  --bg: 246 244 239;
+  --surface: 255 255 255;
+  --elevated: 240 237 230;
+  --line: 20 20 18;
+  --line-alpha: 0.1;
+  --text: 22 22 20;
+  --muted: 102 100 94;
+  --accent: 13 125 78;
+  --accent-2: 37 99 235;
+  --on-accent: 255 255 255;
+}
+
+/* ------------------------------------------------------------------
+   Base
+   ------------------------------------------------------------------ */
 html {
+  overflow-x: clip;
   scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background-color: var(--bg);
-  color: var(--text);
-  font-family: 'DM Mono', monospace;
-  cursor: none;
+  background-color: rgb(var(--bg));
+  color: rgb(var(--text));
+  font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
 }
 
-/* Custom cursor */
-.cursor {
-  width: 12px;
-  height: 12px;
-  background: var(--accent);
-  border-radius: 50%;
-  position: fixed;
-  pointer-events: none;
-  z-index: 9999;
-  transition: transform 0.1s ease;
-}
-
-.cursor-follower {
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--accent);
-  border-radius: 50%;
-  position: fixed;
-  pointer-events: none;
-  z-index: 9998;
-  transition: all 0.15s ease;
-  opacity: 0.5;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 4px;
-}
-::-webkit-scrollbar-track {
-  background: var(--bg);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--accent);
-}
-
-/* Selection */
 ::selection {
-  background: var(--accent);
-  color: var(--bg);
+  background: rgb(var(--accent) / 0.85);
+  color: rgb(var(--on-accent));
+}
+
+:where(:focus-visible) {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: rgb(var(--bg)); }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--muted) / 0.35);
+  border-radius: 999px;
+  border: 3px solid rgb(var(--bg));
+}
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--accent) / 0.7); }
+
+/* Hairline borders that adapt per theme */
+.hairline { border-color: rgb(var(--line) / var(--line-alpha)); }
+.hairline-bg { background-color: rgb(var(--line) / var(--line-alpha)); }
+
+/* ------------------------------------------------------------------
+   Theme switching
+   ------------------------------------------------------------------ */
+/* Circular reveal: the new theme grows out of the click point (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Fallback for browsers without View Transitions: a quick color crossfade */
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition: background-color 0.45s ease, border-color 0.45s ease, color 0.45s ease,
+    fill 0.45s ease, stroke 0.45s ease !important;
+}
+
+/* ------------------------------------------------------------------
+   Ambient background
+   ------------------------------------------------------------------ */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 40rem at 85% -10%, rgb(var(--accent) / 0.09), transparent 60%),
+    radial-gradient(36rem 36rem at -10% 40%, rgb(var(--accent-2) / 0.07), transparent 60%);
+}
+
+.cursor-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    560px circle at var(--mx, -999px) var(--my, -999px),
+    rgb(var(--accent) / 0.06),
+    transparent 70%
+  );
+}
+
+.grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(var(--line) / var(--line-alpha)) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--line) / var(--line-alpha)) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+}
+
+.field-mask {
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 65% 45%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse 75% 70% at 65% 45%, #000 25%, transparent 78%);
+}
+
+.text-gradient {
+  background: linear-gradient(100deg, rgb(var(--accent)) 10%, rgb(var(--accent-2)) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ------------------------------------------------------------------
+   Spotlight cards: a glowing border and soft fill that follow the cursor
+   ------------------------------------------------------------------ */
+.spot {
+  position: relative;
+  isolation: isolate;
+}
+.spot::before,
+.spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.spot::before {
+  padding: 1px;
+  background: radial-gradient(
+    340px circle at var(--x, 50%) var(--y, 50%),
+    rgb(var(--accent) / 0.75),
+    transparent 45%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+.spot::after {
+  background: radial-gradient(
+    420px circle at var(--x, 50%) var(--y, 50%),
+    rgb(var(--accent) / 0.07),
+    transparent 50%
+  );
+  z-index: -1;
+}
+.spot:hover::before,
+.spot:hover::after,
+.spot:focus-within::before {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------
+   Marquee
+   ------------------------------------------------------------------ */
+.marquee {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee var(--duration, 40s) linear infinite;
+}
+.marquee-track.reverse { animation-direction: reverse; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.pulse-ring { animation: pulse-ring 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .marquee-track, .pulse-ring { animation: none; }
 }
