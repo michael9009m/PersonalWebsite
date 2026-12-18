@@ -35,11 +35,13 @@ function RoleRotator({ roles }) {
   }, [roles.length, reduce]);
 
   return (
-    <span className="relative inline-flex h-[1.3em] overflow-hidden align-bottom">
+    // Fixed-height window, top-aligned in a line box of the same height, so the
+    // rotating words sit on exactly the same baseline as "I build"
+    <span className="relative inline-block h-[1.3em] overflow-hidden align-top">
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={roles[i]}
-          className="text-gradient inline-block whitespace-nowrap font-medium"
+          className="text-gradient block whitespace-nowrap font-medium leading-[1.3]"
           initial={{ y: '100%', opacity: 0 }}
           animate={{ y: '0%', opacity: 1 }}
           exit={{ y: '-100%', opacity: 0 }}
@@ -91,7 +93,7 @@ export default function Hero() {
           <SplitName text={rest.join(' ')} delay={0.45} className="text-gradient" />
         </h1>
 
-        <motion.p {...fadeUp(0.9)} className="mt-8 text-2xl tracking-tight text-ink md:text-3xl">
+        <motion.p {...fadeUp(0.9)} className="mt-8 text-2xl leading-[1.3] tracking-tight text-ink md:text-3xl">
           I build <RoleRotator roles={data.roles} />
         </motion.p>
 
