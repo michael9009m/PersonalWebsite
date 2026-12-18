@@ -28,6 +28,20 @@ function Counter({ value, suffix }) {
   );
 }
 
+function Credential({ label, title, detail, extra, dot }) {
+  return (
+    <div onPointerMove={trackSpot} className="spot hairline rounded-2xl border bg-surface/70 p-5 md:p-6">
+      <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+        {label}
+      </p>
+      <p className="mt-3 text-lg font-medium leading-snug tracking-tight text-ink md:text-xl">{title}</p>
+      {detail && <p className="mt-1.5 text-sm leading-snug text-muted md:text-[15px]">{detail}</p>}
+      {extra && <p className="mt-1 text-sm leading-snug text-muted md:text-[15px]">{extra}</p>}
+    </div>
+  );
+}
+
 export default function About() {
   const { education, certifications } = data;
   return (
@@ -40,20 +54,17 @@ export default function About() {
             </Reveal>
           ))}
 
-          <Reveal delay={0.25} className="flex flex-wrap gap-3 pt-4">
+          <Reveal delay={0.25} className="grid gap-3 pt-4 sm:grid-cols-2">
             {certifications.map((c) => (
-              <span
-                key={c}
-                className="hairline inline-flex items-center gap-2 rounded-full border bg-surface px-4 py-2 text-sm text-ink"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                {c}
-              </span>
+              <Credential key={c} label="Certification" title={c} detail="Amazon Web Services" dot="bg-accent" />
             ))}
-            <span className="hairline inline-flex items-center gap-2 rounded-full border bg-surface px-4 py-2 text-sm text-ink">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent2" />
-              {education.degree}, {education.school}
-            </span>
+            <Credential
+              label="Education"
+              title={education.degree}
+              detail={education.school}
+              extra={education.note}
+              dot="bg-accent2"
+            />
           </Reveal>
         </div>
 
