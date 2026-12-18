@@ -34,14 +34,16 @@ function RoleRotator({ roles }) {
     return () => window.clearInterval(id);
   }, [roles.length, reduce]);
 
+  // The words share one grid cell and the wrapper aligns on the text
+  // baseline, so they line up with "I build" in every browser and font.
+  // clip-path hides words sliding in and out without affecting layout.
   return (
-    // Fixed-height window, top-aligned in a line box of the same height, so the
-    // rotating words sit on exactly the same baseline as "I build"
-    <span className="relative inline-block h-[1.3em] overflow-hidden align-top">
-      <AnimatePresence mode="popLayout" initial={false}>
+    <span className="relative inline-grid align-baseline" style={{ clipPath: 'inset(0 -0.6em)' }}>
+      <AnimatePresence initial={false}>
         <motion.span
           key={roles[i]}
-          className="text-gradient block whitespace-nowrap font-medium leading-[1.3]"
+          style={{ gridArea: '1 / 1' }}
+          className="text-gradient whitespace-nowrap font-medium"
           initial={{ y: '100%', opacity: 0 }}
           animate={{ y: '0%', opacity: 1 }}
           exit={{ y: '-100%', opacity: 0 }}
