@@ -154,7 +154,7 @@ function riser(ctx, out, t0, t1, noise, hiss) {
 
 /* The explosion */
 function impact(ctx, out, t, noise) {
-  const tail = 3.8;
+  const tail = 2.4;
 
   // Main sub drop
   const sub = ctx.createOscillator();
@@ -211,11 +211,11 @@ function impact(ctx, out, t, noise) {
   const washLp = ctx.createBiquadFilter();
   washLp.type = 'lowpass';
   washLp.frequency.setValueAtTime(1400, t + 0.1);
-  washLp.frequency.exponentialRampToValueAtTime(70, t + 6);
-  const washGain = gainAt(ctx, [[t + 0.05], [t + 0.4, 0.3], [t + 6, 0.0001]]);
+  washLp.frequency.exponentialRampToValueAtTime(70, t + 4);
+  const washGain = gainAt(ctx, [[t + 0.05], [t + 0.35, 0.3], [t + 4, 0.0001]]);
   wash.connect(washLp).connect(washGain).connect(out);
   wash.start(t + 0.05, 1);
-  wash.stop(t + 6.1);
+  wash.stop(t + 4.1);
 
   [sub, beat, body].forEach((n) => {
     n.start(t);
@@ -247,7 +247,7 @@ export function playIntroSound({ riseEnd, boom }) {
 
   // A big, long room: the explosion rings out and fades over several seconds
   const reverb = ctx.createConvolver();
-  reverb.buffer = impulse(ctx, 6.5, 1.8);
+  reverb.buffer = impulse(ctx, 4.3, 1.9);
   const wet = ctx.createGain();
   wet.gain.value = 0.3;
   reverb.connect(wet).connect(comp);
@@ -256,7 +256,7 @@ export function playIntroSound({ riseEnd, boom }) {
   const echo = ctx.createDelay(2);
   echo.delayTime.value = 0.34;
   const feedback = ctx.createGain();
-  feedback.gain.value = 0.48;
+  feedback.gain.value = 0.38;
   const echoTone = ctx.createBiquadFilter();
   echoTone.type = 'lowpass';
   echoTone.frequency.value = 700;
@@ -282,5 +282,5 @@ export function playIntroSound({ riseEnd, boom }) {
   riser(ctx, riseBus, now, now + riseEnd, noise, hiss);
   impact(ctx, impactBus, now + boom, noise);
 
-  window.setTimeout(() => ctx.close().catch(() => {}), (boom + 9) * 1000);
+  window.setTimeout(() => ctx.close().catch(() => {}), (boom + 7) * 1000);
 }
