@@ -1,6 +1,12 @@
 /*
-  The intro's sound, synthesized live with the Web Audio API (no audio files).
-  Soft clicks as each puzzle tile lands, then two deep cinematic hits.
+  Intro sound, synthesized live with the Web Audio API (no audio files).
+  A low rumble builds while the page collapses into a point of light,
+  a short silence, then a heavy bass impact with a long, vibrating tail.
+
+  Laptop and phone speakers can't reproduce the deepest frequencies, so
+  each low layer has a saturated copy that adds audible harmonics: you
+  "feel" the bass even on small speakers.
+
   Must be called from a click or key press: browsers only allow audio
   that starts from a user gesture.
 */
@@ -19,101 +25,168 @@ function impulse(ctx, seconds, decay) {
 function noiseBuffer(ctx, seconds) {
   const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
   const ch = buffer.getChannelData(0);
-  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  // Brown-ish noise: deeper and rounder than white noise
+  let last = 0;
+  for (let i = 0; i < ch.length; i++) {
+    last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.02;
+    ch[i] = last * 3.5;
+  }
   return buffer;
 }
 
-function envelope(ctx, t, peak, attack, release) {
+function saturator(ctx, amount) {
+  const shaper = ctx.createWaveShaper();
+  const n = 1024;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(amount * x) / Math.tanh(amount);
+  }
+  shaper.curve = curve;
+  shaper.oversample = '4x';
+  return shaper;
+}
+
+function gainAt(ctx, points) {
   const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(peak, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + release);
+  g.gain.setValueAtTime(0.0001, points[0][0]);
+  points.slice(1).forEach(([t, v]) => g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0001), t));
   return g;
 }
 
-function tick(ctx, out, t, noise) {
+/* Builds from silence while the page pulls into the center */
+function riser(ctx, out, t0, t1, noise) {
+  const dur = t1 - t0;
+
+  // Rising sub
+  const sub = ctx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(28, t0);
+  sub.frequency.exponentialRampToValueAtTime(58, t1);
+  const subGain = gainAt(ctx, [[t0], [t0 + dur * 0.6, 0.18], [t1 - 0.02, 0.4], [t1, 0.0001]]);
+  sub.connect(subGain).connect(out);
+
+  // Saturated copy so small speakers hear it
+  const grit = ctx.createOscillator();
+  grit.type = 'sine';
+  grit.frequency.setValueAtTime(56, t0);
+  grit.frequency.exponentialRampToValueAtTime(116, t1);
+  const sat = saturator(ctx, 3);
+  const satLp = ctx.createBiquadFilter();
+  satLp.type = 'lowpass';
+  satLp.frequency.value = 500;
+  const gritGain = gainAt(ctx, [[t0], [t1 - 0.02, 0.09], [t1, 0.0001]]);
+  grit.connect(sat).connect(satLp).connect(gritGain).connect(out);
+
+  // Air being pulled in: filtered noise sweeping upward
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.value = 2400 + Math.random() * 1200;
-  bp.Q.value = 6;
-  const g = envelope(ctx, t, 0.18, 0.002, 0.05);
-  src.connect(bp).connect(g).connect(out);
-  src.start(t);
-  src.stop(t + 0.08);
+  bp.Q.value = 1.2;
+  bp.frequency.setValueAtTime(120, t0);
+  bp.frequency.exponentialRampToValueAtTime(1800, t1);
+  const airGain = gainAt(ctx, [[t0], [t1 - 0.03, 0.2], [t1, 0.0001]]);
+  src.connect(bp).connect(airGain).connect(out);
+
+  [sub, grit, src].forEach((n) => {
+    n.start(t0);
+    n.stop(t1 + 0.05);
+  });
 }
 
-function hit(ctx, out, t, { root, peak, sustain, intervals, noise }) {
-  // Sub thump: a sine that drops in pitch, the "weight" of the hit
+/* The explosion */
+function impact(ctx, out, t, noise) {
+  const tail = 3.8;
+
+  // Main sub drop
   const sub = ctx.createOscillator();
   sub.type = 'sine';
-  sub.frequency.setValueAtTime(root * 2.4, t);
-  sub.frequency.exponentialRampToValueAtTime(root, t + 0.14);
-  const subGain = envelope(ctx, t, peak, 0.008, sustain);
+  sub.frequency.setValueAtTime(110, t);
+  sub.frequency.exponentialRampToValueAtTime(34, t + 0.35);
+  const subGain = gainAt(ctx, [[t], [t + 0.006, 1], [t + 0.5, 0.6], [t + tail, 0.0001]]);
   sub.connect(subGain).connect(out);
-  sub.start(t);
-  sub.stop(t + sustain + 0.2);
 
-  // Body: a detuned chord through a closing low-pass filter
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.Q.value = 0.9;
-  lp.frequency.setValueAtTime(2200, t);
-  lp.frequency.exponentialRampToValueAtTime(180, t + sustain);
-  const bodyGain = envelope(ctx, t, peak * 0.2, 0.015, sustain);
-  lp.connect(bodyGain).connect(out);
-  intervals.forEach((ratio) => {
-    [-7, 7].forEach((detune) => {
-      const o = ctx.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = root * 2 * ratio;
-      o.detune.value = detune;
-      o.connect(lp);
-      o.start(t);
-      o.stop(t + sustain + 0.2);
-    });
+  // A second sub a few Hz away: the two beat against each other,
+  // which is the slow "vibration" you feel in the tail
+  const beat = ctx.createOscillator();
+  beat.type = 'sine';
+  beat.frequency.setValueAtTime(100, t);
+  beat.frequency.exponentialRampToValueAtTime(37, t + 0.4);
+  const beatGain = gainAt(ctx, [[t], [t + 0.01, 0.55], [t + tail * 0.85, 0.0001]]);
+  beat.connect(beatGain).connect(out);
+
+  // Saturated body: audible "weight" on laptop speakers
+  const body = ctx.createOscillator();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(180, t);
+  body.frequency.exponentialRampToValueAtTime(62, t + 0.3);
+  const sat = saturator(ctx, 5);
+  const bodyLp = ctx.createBiquadFilter();
+  bodyLp.type = 'lowpass';
+  bodyLp.frequency.setValueAtTime(900, t);
+  bodyLp.frequency.exponentialRampToValueAtTime(160, t + 1.6);
+  const bodyGain = gainAt(ctx, [[t], [t + 0.005, 0.32], [t + 1.8, 0.0001]]);
+  body.connect(sat).connect(bodyLp).connect(bodyGain).connect(out);
+
+  // Blast: a burst of deep noise that closes down fast
+  const blast = ctx.createBufferSource();
+  blast.buffer = noise;
+  const blastLp = ctx.createBiquadFilter();
+  blastLp.type = 'lowpass';
+  blastLp.frequency.setValueAtTime(2600, t);
+  blastLp.frequency.exponentialRampToValueAtTime(140, t + 0.9);
+  const blastGain = gainAt(ctx, [[t], [t + 0.004, 0.9], [t + 1.2, 0.0001]]);
+  blast.connect(blastLp).connect(blastGain).connect(out);
+
+  // Rumble: low noise that lingers like an aftershock
+  const rumble = ctx.createBufferSource();
+  rumble.buffer = noise;
+  const rumbleLp = ctx.createBiquadFilter();
+  rumbleLp.type = 'lowpass';
+  rumbleLp.frequency.value = 180;
+  const rumbleGain = gainAt(ctx, [[t], [t + 0.15, 0.6], [t + tail, 0.0001]]);
+  rumble.connect(rumbleLp).connect(rumbleGain).connect(out);
+
+  [sub, beat, body].forEach((n) => {
+    n.start(t);
+    n.stop(t + tail + 0.1);
   });
-
-  // Transient: a short burst of filtered noise for the attack
-  const src = ctx.createBufferSource();
-  src.buffer = noise;
-  const hp = ctx.createBiquadFilter();
-  hp.type = 'lowpass';
-  hp.frequency.value = 900;
-  const nGain = envelope(ctx, t, peak * 0.35, 0.003, 0.22);
-  src.connect(hp).connect(nGain).connect(out);
-  src.start(t);
-  src.stop(t + 0.3);
+  blast.start(t);
+  blast.stop(t + 1.3);
+  rumble.start(t, 0.5);
+  rumble.stop(t + tail + 0.1);
 }
 
-export function playIntroSound({ tiles, hit1, hit2 }) {
+export function playIntroSound({ riseEnd, boom }) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return;
   const ctx = new AudioCtx();
   const now = ctx.currentTime + 0.02;
-  const noise = noiseBuffer(ctx, 0.4);
+  const noise = noiseBuffer(ctx, 5);
 
-  const master = ctx.createGain();
-  master.gain.value = 0.5;
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -10;
-  comp.ratio.value = 4;
-  master.connect(comp).connect(ctx.destination);
+  comp.threshold.value = -12;
+  comp.knee.value = 8;
+  comp.ratio.value = 5;
+  comp.attack.value = 0.002;
+  comp.release.value = 0.3;
+  const master = ctx.createGain();
+  master.gain.value = 0.8;
+  comp.connect(master).connect(ctx.destination);
 
   const reverb = ctx.createConvolver();
-  reverb.buffer = impulse(ctx, 3, 2.6);
+  reverb.buffer = impulse(ctx, 4.5, 2.2);
   const wet = ctx.createGain();
-  wet.gain.value = 0.3;
+  wet.gain.value = 0.32;
   reverb.connect(wet).connect(comp);
 
   const bus = ctx.createGain();
-  bus.connect(master);
+  bus.connect(comp);
   bus.connect(reverb);
 
-  tiles.forEach((t) => tick(ctx, bus, now + t, noise));
-  hit(ctx, bus, now + hit1, { root: 43.65, peak: 0.75, sustain: 1.3, intervals: [1, 1.5, 2], noise });
-  hit(ctx, bus, now + hit2, { root: 58.27, peak: 1, sustain: 3.2, intervals: [1, 1.5, 2, 2.52], noise });
+  riser(ctx, bus, now, now + riseEnd, noise);
+  impact(ctx, bus, now + boom, noise);
 
-  window.setTimeout(() => ctx.close().catch(() => {}), (hit2 + 4.5) * 1000);
+  window.setTimeout(() => ctx.close().catch(() => {}), (boom + 6) * 1000);
 }

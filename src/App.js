@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ThemeProvider, UIProvider, useTheme, useUI } from './context';
 import Navbar from './components/Navbar';
@@ -75,7 +75,10 @@ function Toast() {
 }
 
 function Site() {
-  const { introOpen, revealSite, finishIntro } = useUI();
+  const { introOpen, heroReady, revealSite, finishIntro } = useUI();
+  // When the page loads behind the intro, it starts zoomed in and blurred,
+  // then slams into place with a short camera shake at the detonation
+  const [fromIntro] = useState(introOpen);
   useGlobalShortcuts();
   useCursorGlow();
 
@@ -90,14 +93,22 @@ function Site() {
       <div className="ambient" aria-hidden="true" />
       <div className="cursor-glow" aria-hidden="true" />
       <Navbar />
-      <main>
+      <motion.main
+        initial={fromIntro ? { scale: 1.15, filter: 'blur(12px)' } : false}
+        animate={
+          fromIntro && heroReady
+            ? { scale: 1, filter: 'blur(0px)', x: [0, -9, 8, -5, 3, -1, 0], transitionEnd: { filter: 'none' } }
+            : undefined
+        }
+        transition={{ scale: { duration: 1.3, ease: [0.16, 1, 0.3, 1] }, filter: { duration: 0.9 }, x: { duration: 0.6 } }}
+      >
         <Hero />
         <About />
         <Experience />
         <Projects />
         <Skills />
         <Contact />
-      </main>
+      </motion.main>
       <CommandPalette />
       <Toast />
       <AnimatePresence>
